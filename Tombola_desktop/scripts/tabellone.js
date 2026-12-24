@@ -45,6 +45,13 @@ function controlloNumeri(){
             mostraNumero(tmp[0]);
         }
     });
+    socket.on('numero deselezionato', function(response){
+        /* tolgo l'evidenziazione ai numeri che non risultano più estratti */
+        numeriEstratti.diff(response.numeriEstratti).forEach(function(i){
+            $("#" + i).css({ "background-color": "", "border": "", "color": "" });
+        });
+        numeriEstratti = response.numeriEstratti;
+    });
     socket.on('partita ricominciata', function(){
         location.reload();
     });
@@ -67,7 +74,7 @@ function mostraNumero(num){
 
 function ripristinoDatiPrec(){
     $.ajax({
-		url: 'http://localhost:3000/leggiNumeri',
+		url: '/leggiNumeri',
 		contentType: 'application/json',
 		success: function(response){
             numeriEstratti = response.numeriEstratti;   /* recupero i numeri estratti */

@@ -25,6 +25,7 @@ table .casella{
   background-color: white;
   font-size: 1.7vw;
   padding: 0.5vw;
+  cursor: pointer;
 }
 
 

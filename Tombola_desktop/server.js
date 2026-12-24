@@ -10,6 +10,7 @@ var fs = require('fs');						/* scrittura file json */
 /* caricamento file */
 var raw = fs.readFileSync('./numeriEstratti/numeriEstratti.json');
 var partita = JSON.parse(raw);			// leggo il json e lo trasformo in un oggetto
+partita.numeriEstratti = partita.numeriEstratti.map(Number);	// i vecchi salvataggi possono contenere numeri in formato stringa
 console.log("% caricamento JSON");
 
 app.use(helmet());						// indico che sto usando HELMET
@@ -29,12 +30,22 @@ io.on('connection', function(socket){
 		var numEstr = obj.numero;
 		var giocCurr = obj.giocataCorrente;
 
-		partita.numeriEstratti.unshift(numEstr[0]);	/* per evitare l'array nell'array */
+		if(partita.numeriEstratti.indexOf(numEstr) >= 0) return;	/* numero già estratto */
+
+		partita.numeriEstratti.unshift(numEstr);
 		partita.giocataCorrente = giocCurr;
 
 		fs.writeFileSync('./numeriEstratti/numeriEstratti.json', JSON.stringify(partita));
 		console.log("% scrittura JSON");
 		io.emit('nuovo numero estratto', partita);		// comunico che un nuovo numero è stato estratto
+	});
+
+	socket.on('deseleziona numero', function(obj){		/* annullata l'estrazione di un numero */
+		partita.numeriEstratti = partita.numeriEstratti.filter(function(n){ return n !== obj.numero; });
+
+		fs.writeFileSync('./numeriEstratti/numeriEstratti.json', JSON.stringify(partita));
+		console.log("% scrittura JSON");
+		io.emit('numero deselezionato', partita);		// comunico che un numero è stato deselezionato
 	});
 
 	socket.on('nuova partita', function(){
