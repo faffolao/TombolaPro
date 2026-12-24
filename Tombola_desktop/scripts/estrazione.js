@@ -6,7 +6,7 @@ var numeriEstratti = new Array;				// contiene i numeri che sono stati estratti
 /* caricamento numeri precedenti */
 function caricaDatiPrec(){
 	$.ajax({
-		url: 'http://localhost:3000/leggiNumeri',
+		url: '/leggiNumeri',
 		contentType: 'application/json',
 		success: function(response){
 			// quando viene caricato l'array vengono ripristinati i vecchi numeri
@@ -51,11 +51,13 @@ function popolaArrayNumeri() {
 
 function estrazione(num) {
 	if(num == null){
-		var rnd = Math.floor((Math.random() * numeriDisponibili.length + 1));
-		num = numeriDisponibili.splice((rnd - 1), 1);	/* viene rimosso l'elemento rnd e non vengono lasciati spazi */
-	}else{
-		num = Array(num);
+		if(numeriDisponibili.length == 0){
+			msgbox("Errore", "Tutti i numeri sono stati estratti.");
+			return;
+		}
+		num = numeriDisponibili[Math.floor(Math.random() * numeriDisponibili.length)];
 	}
+	numeriDisponibili = numeriDisponibili.diff([num]);	/* il numero, estratto o scelto a mano, non è più disponibile */
 
 	$("#" + num).css({ "background-color": "#ff3300", "border": "1.5px solid brown", "color": "white" });	// evidenzio il numero estratto
 	
@@ -73,8 +75,28 @@ function estrazione(num) {
 		}, 1000);
 
 	$(".lastNumbers").html(numeriEstratti.toString());
-console.log(num);
 	scritturaSuFile(num);
+}
+
+/* cliccando su una casella si aggiunge il numero oppure, se è già estratto, lo si deseleziona */
+$(document).on("click", ".tabellone .casella", function(){
+	var num = Number(this.id);
+	if(numeriEstratti.indexOf(num) < 0){
+		estrazione(num);
+	}else{
+		deselezionaNumero(num);
+	}
+});
+
+/* annulla l'estrazione di un numero, che torna tra quelli disponibili */
+function deselezionaNumero(num) {
+	numeriEstratti = numeriEstratti.diff([num]);
+	numeriDisponibili.push(num);
+
+	$("#" + num).css({ "background-color": "", "border": "", "color": "" });	// ripristino lo stile della casella
+	$(".lastNumbers").html(numeriEstratti.length > 0 ? numeriEstratti.toString() : "ancora nessuno");
+
+	socket.emit('deseleziona numero', {numero: num});
 }
 
 function avanzaGiocata() {
@@ -114,8 +136,7 @@ Array.prototype.diff = function(a) {
 
 /* funzione per il salvataggio su json della partita */
 function scritturaSuFile(num){
-	// apro un nuovo socket e comunico al server che ho estratto un nuovo numero
-	var socket = io();
+	// comunico al server che ho estratto un nuovo numero (uso sempre lo stesso socket per mantenere l'ordine dei messaggi)
 	socket.emit('nuovo numero', {numero: num, giocataCorrente: giocataCorrente});
 	return false;
 }
@@ -133,5 +154,13 @@ function cancellaTutto(){
 }
 
 function inserisciNumero(){
-	estrazione($("#numeroDaInserire").val());
+	var num = Number($("#numeroDaInserire").val());
+
+	if(!Number.isInteger(num) || num < 1 || num > 90){
+		msgbox("Errore", "Inserisci un numero da 1 a 90.");
+	}else if(numeriEstratti.indexOf(num) >= 0){
+		msgbox("Errore", "Il numero " + num + " è già stato estratto.");
+	}else{
+		estrazione(num);
+	}
 }
